@@ -1,0 +1,29 @@
+{
+  "name": "historial-ios",
+  "version": "0.1.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "doctor": "expo-doctor"
+  },
+  "dependencies": {
+    "@react-native-community/netinfo": "^12.0.1",
+    "@supabase/supabase-js": "^2.50.0",
+    "expo": "^55.0.0",
+    "expo-background-task": "^55.0.0",
+    "expo-crypto": "^55.0.0",
+    "expo-secure-store": "^55.0.0",
+    "expo-sqlite": "^55.0.0",
+    "expo-status-bar": "^55.0.0",
+    "expo-task-manager": "^55.0.0",
+    "react": "19.2.0",
+    "react-native": "0.83.2",
+    "react-native-url-polyfill": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "typescript": "~5.9.2"
+  }
+}

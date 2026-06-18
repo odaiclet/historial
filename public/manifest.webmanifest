@@ -1,0 +1,9 @@
+{
+  "name": "Historial — Pase de guardia",
+  "short_name": "Historial",
+  "start_url": "/historial/",
+  "display": "/historial/",
+  "background_color": "#f4f6f2",
+  "theme_color": "#183c34",
+  "lang": "es"
+}
