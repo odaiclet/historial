@@ -11,6 +11,8 @@ export interface PatientRecord {
   urgencyOverridden: boolean;
   version: number;
   updatedAt: string;
+  lastVisitedAt: string | null;
+  dischargedAt: string | null;
   deletedAt: string | null;
   syncStatus: SyncStatus;
 }
@@ -23,3 +25,4 @@ export interface OutboxRecord {
   expectedVersion: number;
   attempts: number;
 }
+

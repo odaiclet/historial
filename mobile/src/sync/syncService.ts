@@ -19,12 +19,13 @@ function toCloudPayload(patient: any) {
   return {
     id: patient.id, ward_id: patient.wardId, bed: patient.bed, fields: patient.fields,
     brief: patient.brief, urgency: patient.urgency, urgency_overridden: patient.urgencyOverridden,
-    deleted_at: patient.deletedAt,
+    last_visited_at: patient.lastVisitedAt, discharged_at: patient.dischargedAt, deleted_at: patient.deletedAt,
   };
 }
 
 async function performSync(wardId: string): Promise<SyncResult> {
   if (!isCloudConfigured) return { pushed: 0, pulled: 0, skipped: 'cloud-not-configured' };
+  if (!wardId || wardId === 'demo-ward') return { pushed: 0, pulled: 0, skipped: 'ward-not-configured' };
   const network = await NetInfo.fetch();
   if (!isGoodSyncConnection(network)) return { pushed: 0, pulled: 0, skipped: 'connection-not-suitable' };
   const { data: sessionData } = await supabase.auth.getSession();
@@ -59,3 +60,4 @@ export function syncNow(wardId: string) {
   activeSync ??= performSync(wardId).finally(() => { activeSync = null; });
   return activeSync;
 }
+

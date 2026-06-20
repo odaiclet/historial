@@ -11,10 +11,14 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.50.0",
     "@vitejs/plugin-react": "latest",
+    "docx": "^9.7.1",
     "lucide-react": "^0.468.0",
-    "vite": "latest",
     "react": "latest",
-    "react-dom": "latest"
+    "react-dom": "latest",
+    "vite": "latest"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "supabase": "^2.107.0"
+  }
 }
+

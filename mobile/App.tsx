@@ -78,7 +78,8 @@ export default function App() {
   async function addOfflineExample() {
     await savePatientLocally({
       id: randomUUID(), wardId, bed: 'Nueva', fields: { nombre: 'Paciente pendiente', diagnostico: 'Por completar' },
-      brief: null, urgency: 'amarillo', urgencyOverridden: false, version: 0, deletedAt: null,
+      brief: null, urgency: 'amarillo', urgencyOverridden: false, version: 0,
+      lastVisitedAt: null, dischargedAt: null, deletedAt: null,
     });
     setSyncLabel('Guardado en el iPhone · pendiente de sincronizar');
     await refresh();
@@ -120,3 +121,4 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderWidth: 1, borderColor: '#c7ceca', backgroundColor: 'white', borderRadius: 12, paddingHorizontal: 13, marginBottom: 10 },
   primary: { minHeight: 50, marginBottom: 14, borderRadius: 14, backgroundColor: '#0f5b57', alignItems: 'center', justifyContent: 'center', shadowColor: '#115c56', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 7 } }, primaryText: { color: 'white', fontWeight: '800' }, error: { color: '#a32d2d', marginBottom: 10 },
 });
+

@@ -12,14 +12,19 @@ function storedDemoUser() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => hasSupabaseConfig ? null : storedDemoUser());
   const [loading, setLoading] = useState(hasSupabaseConfig);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user || null);
+      if (data.session && window.location.pathname === "/reset-password") setPasswordRecovery(true);
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user || null));
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user || null);
+      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -27,6 +32,7 @@ export function AuthProvider({ children }) {
     user,
     loading,
     isDemo: !hasSupabaseConfig,
+    passwordRecovery,
     async signIn(email, password) {
       if (supabase) {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -49,13 +55,27 @@ export function AuthProvider({ children }) {
       setUser(demoUser);
       return null;
     },
+    async requestPasswordReset(email) {
+      if (!supabase) return "El restablecimiento por correo requiere Supabase.";
+      const redirectTo = `${window.location.origin}/reset-password`;
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw error;
+      return "Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña.";
+    },
+    async updatePassword(password) {
+      if (!supabase) throw new Error("El restablecimiento por correo requiere Supabase.");
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      setPasswordRecovery(false);
+    },
     async signOut() {
       if (supabase) await supabase.auth.signOut();
       else { localStorage.removeItem(DEMO_USER_KEY); setUser(null); }
     },
-  }), [loading, user]);
+  }), [loading, passwordRecovery, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() { return useContext(AuthContext); }
+

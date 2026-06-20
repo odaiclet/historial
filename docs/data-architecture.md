@@ -27,13 +27,13 @@ On iPhone, synchronization is triggered when the app launches, returns to usable
 
 ## Tables
 
-- `profiles`: one clinical profile per authenticated user.
+- `profiles`: one clinical profile per authenticated user, including professional title and selected service.
 - `wards`: hospital service/ward boundary.
 - `ward_memberships`: users, wards, and roles.
-- `patients`: structured intake JSON, brief, urgency, ownership, and sync version.
+- `patients`: structured intake JSON, brief, urgency, last visit, discharge, ownership, and sync version.
 - `audit_events`: append-only user actions required for traceability.
 
-The executable cloud schema and version-checked sync RPC are in `supabase/migrations/`.
+The executable cloud schema and version-checked sync RPC are in `supabase/migrations/`. See `docs/supabase-setup.md` for the hosted-project setup sequence.
 
 ## Local SQLite tables (next native milestone)
 
@@ -53,3 +53,4 @@ The implementation uses Expo SecureStore (iOS Keychain) for the Supabase session
 5. Restart the app. It automatically switches from clearly labeled demo login to Supabase Auth.
 
 Never put a Supabase service-role key, model-provider secret, or database password in this app. Those belong only in trusted server-side infrastructure.
+

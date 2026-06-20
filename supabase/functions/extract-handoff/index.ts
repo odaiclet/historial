@@ -8,13 +8,44 @@ const fieldNames = [
   "laboratorio", "antecedentes", "plan", "notas",
 ] as const;
 
-const nullableString = { anyOf: [{ type: "string" }, { type: "null" }] };
+const fieldDescriptions = {
+  nombre: "Nombre completo de la paciente y edad materna en años. No incluir cama, edad gestacional, diagnóstico ni antecedentes.",
+  gestacional: "Edad gestacional expresada en semanas/días o tiempo transcurrido desde el parto. No incluir la edad materna.",
+  diagnostico: "Diagnóstico o problema principal actual. No incluir antecedentes, signos vitales, medicamentos ni el plan.",
+  vitales: "Signos vitales explícitos con valores, unidades y referencias temporales: PA/TA, FC, FR, temperatura y SpO2. No incluir laboratorios.",
+  medicamentos: "Medicamentos actualmente activos con dosis, vía, frecuencia o velocidad de infusión. Excluir alergias, medicamentos suspendidos y órdenes solo planeadas.",
+  laboratorio: "Laboratorio relevante más reciente con nombre, valor, unidad y fecha/hora cuando se mencionen. No incluir signos vitales.",
+  antecedentes: "Antecedentes obstétricos, enfermedades preexistentes, alergias y cirugías previas. Excluir el diagnóstico del ingreso actual.",
+  plan: "Órdenes del día, vigilancia, consultas, estudios o procedimientos pendientes y criterios de alta. Excluir eventos ya completados.",
+  notas: "Contexto clínico o social explícito que no encaja en otro campo. No repetir información ya asignada.",
+} as const;
+
 const schema = {
   type: "object",
   additionalProperties: false,
-  properties: Object.fromEntries(fieldNames.map((key) => [key, nullableString])),
+  properties: Object.fromEntries(fieldNames.map((key) => [key, {
+    description: fieldDescriptions[key],
+    anyOf: [{ type: "string" }, { type: "null" }],
+  }])),
   required: [...fieldNames],
 };
+
+const extractionInstructions = `Eres un extractor de entidades para pases clínicos de ginecología y obstetricia en español.
+
+REGLAS OBLIGATORIAS
+1. Extrae únicamente hechos explícitos del texto. No diagnostiques, no infieras, no calcules y no completes datos ausentes.
+2. Usa null cuando un campo no fue mencionado. Nunca uses frases como "no mencionado" o "desconocido".
+3. Cada hecho debe aparecer en un solo campo. Divide las oraciones mixtas y evita duplicaciones entre campos.
+4. Conserva nombres, cifras, unidades, dosis, vías, frecuencias, fechas, referencias temporales y negaciones tal como fueron dictadas.
+5. No confundas edad materna con edad gestacional: "28 años" pertenece a nombre; "32 semanas" pertenece a gestacional.
+6. No confundas signos vitales con laboratorios: PA/TA, FC, FR, T y SpO2 pertenecen a vitales; hemoglobina, plaquetas y proteinuria pertenecen a laboratorio.
+7. Medicamentos incluye solo tratamientos activos. Una alergia va en antecedentes; una orden futura va en plan.
+8. Diagnóstico contiene el problema actual principal. Enfermedades previas y cirugías van en antecedentes.
+9. Notas es solo para información residual útil y no debe repetir datos de otros campos.
+
+EJEMPLO DE SEPARACIÓN
+Entrada: "Carla Martínez de 28 años, 32 semanas, preeclampsia severa. PA 160/110. Plaquetas 98 mil ayer. Recibe labetalol 200 mg cada 8 horas. Cesárea previa. Vigilar PA cada 4 horas."
+Resultado conceptual: nombre="Carla Martínez, 28 años"; gestacional="32 semanas"; diagnostico="Preeclampsia severa"; vitales="PA 160/110"; laboratorio="Plaquetas 98 mil (ayer)"; medicamentos="Labetalol 200 mg cada 8 horas"; antecedentes="Cesárea previa"; plan="Vigilar PA cada 4 horas"; notas=null.`;
 
 function responseJson(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -46,7 +77,7 @@ Deno.serve(async (request) => {
             role: "system",
             content: [{
               type: "input_text",
-              text: "Extrae datos de un pase clínico obstétrico en español. Devuelve únicamente información explícita del texto. No diagnostiques, no calcules, no completes datos ausentes y conserva unidades, dosis, frecuencia y negaciones. Usa null cuando un campo no fue mencionado. En nombre incluye nombre y edad; en gestacional incluye edad gestacional o tiempo posparto.",
+              text: extractionInstructions,
             }],
           },
           { role: "user", content: [{ type: "input_text", text: transcript.trim() }] },
@@ -80,3 +111,4 @@ Deno.serve(async (request) => {
     return responseJson({ error: "Extraction failed" }, 500);
   }
 });
+

@@ -42,6 +42,8 @@ export async function migrateDatabase() {
       urgency_overridden INTEGER NOT NULL DEFAULT 0,
       version INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL,
+      last_visited_at TEXT,
+      discharged_at TEXT,
       deleted_at TEXT,
       sync_status TEXT NOT NULL DEFAULT 'pending'
     );
@@ -62,6 +64,10 @@ export async function migrateDatabase() {
       last_pulled_at TEXT
     );
   `);
+  const patientColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(patients)');
+  const columnNames = new Set(patientColumns.map((column) => column.name));
+  if (!columnNames.has('last_visited_at')) await db.execAsync('ALTER TABLE patients ADD COLUMN last_visited_at TEXT');
+  if (!columnNames.has('discharged_at')) await db.execAsync('ALTER TABLE patients ADD COLUMN discharged_at TEXT');
 }
 
 function rowToPatient(row: any): PatientRecord {
@@ -69,14 +75,15 @@ function rowToPatient(row: any): PatientRecord {
     id: row.id, wardId: row.ward_id, bed: row.bed,
     fields: JSON.parse(row.fields_json), brief: row.brief,
     urgency: row.urgency, urgencyOverridden: Boolean(row.urgency_overridden),
-    version: row.version, updatedAt: row.updated_at, deletedAt: row.deleted_at,
+    version: row.version, updatedAt: row.updated_at, lastVisitedAt: row.last_visited_at,
+    dischargedAt: row.discharged_at, deletedAt: row.deleted_at,
     syncStatus: row.sync_status,
   };
 }
 
 export async function listPatients(wardId: string) {
   const db = await getDatabase();
-  const rows = await db.getAllAsync<any>('SELECT * FROM patients WHERE ward_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC', wardId);
+  const rows = await db.getAllAsync<any>('SELECT * FROM patients WHERE ward_id = ? AND deleted_at IS NULL AND discharged_at IS NULL ORDER BY updated_at DESC', wardId);
   return rows.map(rowToPatient);
 }
 
@@ -85,13 +92,15 @@ export async function savePatientLocally(input: Omit<PatientRecord, 'syncStatus'
   const patient: PatientRecord = { ...input, updatedAt: new Date().toISOString(), syncStatus: 'pending' };
   await db.withExclusiveTransactionAsync(async (tx) => {
     await tx.runAsync(
-      `INSERT INTO patients (id, ward_id, bed, fields_json, brief, urgency, urgency_overridden, version, updated_at, deleted_at, sync_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+      `INSERT INTO patients (id, ward_id, bed, fields_json, brief, urgency, urgency_overridden, version, updated_at, last_visited_at, discharged_at, deleted_at, sync_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
        ON CONFLICT(id) DO UPDATE SET bed=excluded.bed, fields_json=excluded.fields_json, brief=excluded.brief,
        urgency=excluded.urgency, urgency_overridden=excluded.urgency_overridden, updated_at=excluded.updated_at,
+       last_visited_at=excluded.last_visited_at, discharged_at=excluded.discharged_at,
        deleted_at=excluded.deleted_at, sync_status='pending'`,
       patient.id, patient.wardId, patient.bed, JSON.stringify(patient.fields), patient.brief,
-      patient.urgency, patient.urgencyOverridden ? 1 : 0, patient.version, patient.updatedAt, patient.deletedAt,
+      patient.urgency, patient.urgencyOverridden ? 1 : 0, patient.version, patient.updatedAt,
+      patient.lastVisitedAt, patient.dischargedAt, patient.deletedAt,
     );
     await tx.runAsync(
       `INSERT INTO outbox (id, entity_id, operation, payload_json, expected_version, created_at)
@@ -129,13 +138,15 @@ export async function mergeRemotePatients(records: any[], wardId: string, cursor
       const pending = await tx.getFirstAsync('SELECT 1 FROM outbox WHERE entity_id = ? LIMIT 1', record.id);
       if (pending) continue;
       await tx.runAsync(
-        `INSERT INTO patients (id, ward_id, bed, fields_json, brief, urgency, urgency_overridden, version, updated_at, deleted_at, sync_status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')
+        `INSERT INTO patients (id, ward_id, bed, fields_json, brief, urgency, urgency_overridden, version, updated_at, last_visited_at, discharged_at, deleted_at, sync_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')
          ON CONFLICT(id) DO UPDATE SET bed=excluded.bed, fields_json=excluded.fields_json, brief=excluded.brief,
          urgency=excluded.urgency, urgency_overridden=excluded.urgency_overridden, version=excluded.version,
-         updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, sync_status='synced'`,
+         updated_at=excluded.updated_at, last_visited_at=excluded.last_visited_at,
+         discharged_at=excluded.discharged_at, deleted_at=excluded.deleted_at, sync_status='synced'`,
         record.id, record.ward_id, record.bed, JSON.stringify(record.fields), record.brief, record.urgency,
-        record.urgency_overridden ? 1 : 0, record.version, record.updated_at, record.deleted_at,
+        record.urgency_overridden ? 1 : 0, record.version, record.updated_at,
+        record.last_visited_at, record.discharged_at, record.deleted_at,
       );
     }
     await tx.runAsync(`INSERT INTO sync_state (ward_id, last_pulled_at) VALUES (?, ?)
@@ -148,3 +159,4 @@ export async function getSyncCursor(wardId: string) {
   const row = await db.getFirstAsync<{ last_pulled_at: string | null }>('SELECT last_pulled_at FROM sync_state WHERE ward_id = ?', wardId);
   return row?.last_pulled_at ?? '1970-01-01T00:00:00.000Z';
 }
+
